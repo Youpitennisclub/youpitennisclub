@@ -164,7 +164,7 @@ const CLUB_HOURS: Record<number, { club: Venue; hours: number[] }[]> = {
   2: [{ club: "alemannia", hours: [12, 13, 14] }], // Tue — BFC Alemannia 12–15h
   3: [{ club: "alemannia", hours: [14, 15, 16] }], // Wed — BFC Alemannia 14–17h
   4: [{ club: "alemannia", hours: [12, 13, 14] }], // Thu — BFC Alemannia 12–15h
-  5: [{ club: "longline", hours: [11, 12, 13, 14, 15, 16] }], // Fri — TC Longline 11–17h
+  5: [{ club: "longline", hours: [12, 13, 14, 15, 16] }], // Fri — TC Longline 12–17h (11:00 removed for the season)
   // Sat — no BFC Alemannia slots any more; TC Longline Saturdays are listed in LONGLINE_SATURDAYS.
 };
 
@@ -251,6 +251,8 @@ type CoachEvent = {
   note?: string;
   /** Red highlight for special events (tournaments). */
   red?: boolean;
+  /** Which modal a red event opens (default: tournament). */
+  kind?: "dinner";
 };
 
 const COACH_EVENTS: Record<string, CoachEvent[]> = {
@@ -274,6 +276,7 @@ const COACH_EVENTS: Record<string, CoachEvent[]> = {
     },
     { title: "Privatraining mit Kristin", time: "14:40–16:00", players: ["Kristin"], level: "advanced" },
   ],
+  "2026-12-11": [{ title: "Christmas Dinner at BFC Alemannia", time: "18:00–21:00", players: [], red: true, kind: "dinner" }],
   "2027-01-30": [{ title: "Tournament", time: "15:00–18:00", players: [], red: true }],
 };
 
@@ -451,13 +454,23 @@ function buildSlotsForDate(date: Date): Slot[] {
       slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
     }
   }
+  if (REST_DAYS.includes(dateStr)) return [];
   const removed = REMOVED_HOURS[dateStr];
   const kept = removed ? slots.filter((s) => !removed.includes(s.start.getHours())) : slots;
   return kept.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
 /** One-off removals: these start hours are not offered on that single date only. */
+/** Rest days: nothing bookable. */
+const REST_DAYS = ["2026-12-24", "2026-12-31"];
+
+/** Players added by the coach directly (shown in the slot, key = date + start hour + club). */
+const MANUAL_PARTICIPANTS: Record<string, string[][]> = {
+  "2026-11-23T20-alemannia": [["Matteo", "Be"], ["Apostolos", "Be"], ["Alexandra", "Cl"], ["Andrea", "Vi"]],
+};
+
 const REMOVED_HOURS: Record<string, number[]> = {
+  "2026-12-11": [20, 21], // Fri 11.12 — Christmas Dinner instead
   "2026-11-19": [13, 14, 20], // Thu 19.11 — 13:00–15:00 and 20:00–21:00 removed
 };
 
@@ -687,6 +700,7 @@ function BookPage() {
 
 
   const [tournamentOpen, setTournamentOpen] = useState(false);
+  const [dinnerOpen, setDinnerOpen] = useState(false);
   const tournamentSpots = useTournamentSpots();
   const days = useMemo(() => {
     const arr: Date[] = [];
@@ -739,12 +753,16 @@ function BookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked]);
 
-  const participantsFor = (slot: Slot) =>
-    bookings.filter(
+  const participantsFor = (slot: Slot): (PublicBooking & { manual?: boolean })[] => [
+    ...bookings.filter(
       (b) =>
         new Date(b.starts_at).getTime() === slot.start.getTime() &&
         (b.venue ?? "alemannia") === slot.venue,
-    );
+    ),
+    ...(MANUAL_PARTICIPANTS[`${ymd(slot.start)}T${slot.start.getHours()}-${slot.venue}`] ?? []).map(([first_name, last_initials]) => ({
+      starts_at: slot.start.toISOString(), level: "intermediate" as Level, venue: slot.venue, first_name: first_name!, last_initials: last_initials!, photo_url: null, manual: true,
+    })),
+  ];
 
   const isFull = (slot: Slot) => participantsFor(slot).length >= MAX_PER_SLOT;
   const isPast = (slot: Slot) => !canJoin(slot.start.getTime(), 0);
@@ -968,6 +986,19 @@ function BookPage() {
             </div>
 
             <p className="mb-2 text-xs text-muted-foreground">All times are shown in Berlin time (Europe/Berlin).</p>
+            {dinnerOpen && (
+              <div role="dialog" aria-modal="true" aria-label="Christmas Dinner at BFC Alemannia" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4" onClick={() => setDinnerOpen(false)}>
+                <div className="w-full max-w-md rounded-2xl border-2 border-destructive bg-card p-6 text-ink" onClick={(e) => e.stopPropagation()}>
+                  <h2 className="text-xl font-display uppercase text-destructive">🎄 Christmas Dinner at BFC Alemannia</h2>
+                  <p className="mt-1 font-semibold">Friday, December 11, 2026 · 18:00–21:00</p>
+                  <p className="mt-3">Open to everyone! Interested? Contact me. Please reserve your buffet menu in advance if possible.</p>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <Button asChild><Link to="/contact">Contact me</Link></Button>
+                    <Button type="button" variant="outline" onClick={() => setDinnerOpen(false)}>Close</Button>
+                  </div>
+                </div>
+              </div>
+            )}
             {tournamentOpen && <TournamentModal onClose={() => { setTournamentOpen(false); tournamentSpots.refresh(); }} />}
             {loading ? (
               <div className="py-16 text-muted-foreground">Loading schedule…</div>
@@ -995,14 +1026,14 @@ function BookPage() {
                               <Button
                                 key={`${slot.start.toISOString()}-${slot.venue}-${slot.camp ? "camp" : "lesson"}`}
                                 type="button" variant="outline" onClick={() => openSlot(slot)} disabled={full || past}
-                                className={`block h-auto w-full min-w-0 whitespace-normal rounded-lg border border-l-4 bg-card px-2.5 py-2.5 sm:px-3 sm:py-4 text-left text-ink disabled:opacity-55 ${slot.venue === "alemannia" ? "border-l-book-club-blue" : "border-l-book-club-teal"}`}
+                                className={`block h-auto w-full min-w-0 whitespace-normal rounded-lg border border-l-4 bg-card px-2.5 py-2.5 sm:px-3 sm:py-4 text-left text-ink ${past ? "disabled:opacity-55" : "disabled:opacity-100"} ${slot.venue === "alemannia" ? "border-l-book-club-blue" : "border-l-book-club-teal"}`}
                               >
                                 <div className="font-bold text-lg xl:text-base">{fmtTime(slot.start)}–{endTime(slot)}</div>
                                 <div className="mt-2 flex flex-wrap gap-2"><span className={`rounded-full px-2 py-1 font-semibold ${VENUE_STYLE[slot.venue]}`}>{VENUE_LABEL[slot.venue]}</span><span className="rounded bg-muted px-2 py-1 text-muted-foreground">{slotOutdoor(slot) ? "☀️ Outdoor" : "🌙 Indoor"}</span></div>
-                                {parts[0] && !compatibleLevels(level, parts[0].level) && <div className="mt-1 sm:mt-2 font-semibold">{LEVEL_LABEL[parts[0].level]}</div>}
+                                {parts[0] && !parts[0].manual && !compatibleLevels(level, parts[0].level) && <div className="mt-1 sm:mt-2 font-semibold">{LEVEL_LABEL[parts[0].level]}</div>}
                                 <p className="mt-1 sm:mt-2 font-normal text-muted-foreground">{parts.length === 0 ? "0/4 players 👥" : parts.length === 1 ? "⏳ 1/4 · waiting for 1 more" : parts.length === 4 ? "🔒 Full · 4/4" : `✅ Confirmed · ${parts.length}/4`}</p>
                                 <div className="mt-2 sm:mt-3 flex flex-wrap gap-1 sm:gap-2">
-                                  {parts.map((p,i) => <span key={i} title={LEVEL_LABEL[p.level]} aria-label={`${playerLabel(p.first_name,p.last_initials)} — ${LEVEL_LABEL[p.level]}`} className={`max-w-full rounded-full border px-2 py-1 sm:px-3 sm:py-1.5 font-semibold break-words ${LEVEL_STYLE[p.level]}`}>{playerLabel(p.first_name,p.last_initials)}</span>)}
+                                  {parts.map((p,i) => <span key={i} title={p.manual ? undefined : LEVEL_LABEL[p.level]} aria-label={p.manual ? playerLabel(p.first_name,p.last_initials) : `${playerLabel(p.first_name,p.last_initials)} — ${LEVEL_LABEL[p.level]}`} className={`max-w-full rounded-full border px-2 py-1 sm:px-3 sm:py-1.5 font-semibold break-words ${p.manual ? "bg-muted text-ink border-border" : LEVEL_STYLE[p.level]}`}>{playerLabel(p.first_name,p.last_initials)}</span>)}
                                   <span className="sm:hidden self-center font-normal text-muted-foreground">{MAX_PER_SLOT-parts.length > 0 ? `${MAX_PER_SLOT-parts.length} places left` : ""}</span>
                                   {Array.from({length: Math.max(0, MAX_PER_SLOT-parts.length)},(_,i) => <span key={`free-${i}`} className="hidden sm:inline rounded-full border border-dashed border-border bg-muted px-3 py-1.5 font-normal text-muted-foreground">free spot</span>)}
                                 </div>
@@ -1011,7 +1042,17 @@ function BookPage() {
                           })
                         )}
 
-                      {(COACH_EVENTS[ymd(day)] ?? []).map((ev, evIndex) => ev.red ? (
+                      {(COACH_EVENTS[ymd(day)] ?? []).map((ev, evIndex) => ev.kind === "dinner" ? (
+                        <button
+                          key={`coach-${evIndex}`}
+                          type="button"
+                          onClick={() => setDinnerOpen(true)}
+                          className="rounded-2xl border-2 border-destructive bg-destructive/15 px-3.5 py-3 text-left text-destructive"
+                        >
+                          <div className="text-base font-semibold sm:text-lg">{ev.time}</div>
+                          <div className="mt-1 text-xs font-bold uppercase tracking-wide">🎄 {ev.title}</div>
+                        </button>
+                      ) : ev.red ? (
                         <button
                           key={`coach-${evIndex}`}
                           type="button"

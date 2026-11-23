@@ -5,6 +5,14 @@ import { SiteHeader } from "@/components/SiteHeader";
 import sunsetWide from "@/assets/photos/sunset-wide.jpg.asset.json";
 import sunsetPlayer from "@/assets/photos/sunset-player.jpg.asset.json";
 import sunsetCourts from "@/assets/photos/sunset-courts.jpg.asset.json";
+import p0 from "@/assets/photos/IMG_20260817_183942.jpg.asset.json";
+import p1 from "@/assets/photos/IMG_20260820_182107.jpg.asset.json";
+import p2 from "@/assets/photos/IMG_20260731_161002.jpg.asset.json";
+import p3 from "@/assets/photos/IMG_20260820_181152.jpg.asset.json";
+import p4 from "@/assets/photos/IMG_20260810_181645.jpg.asset.json";
+import p5 from "@/assets/photos/IMG_20260708_203415.jpg.asset.json";
+import p6 from "@/assets/photos/IMG_20260925_182909.jpg.asset.json";
+import p7 from "@/assets/photos/IMG_20260925_182943.jpg.asset.json";
 
 const TITLE = "Photos — Youpi Tennis Club";
 const DESCRIPTION =
@@ -13,19 +21,27 @@ const DESCRIPTION =
 const PHOTOS = [
   {
     src: sunsetWide.url,
-    alt: "Sunset sky in pink and orange over the clay courts at BFC Alemannia, Berlin",
+    alt: "Pink and orange sunset over the courts",
     wide: true,
   },
   {
     src: sunsetPlayer.url,
-    alt: "A player sweeping the clay court under a glowing sunset sky",
+    alt: "Sweeping the clay under a glowing sky",
     wide: false,
   },
   {
     src: sunsetCourts.url,
-    alt: "Empty clay tennis courts framed by a fiery sunset",
+    alt: "Fiery sunset framing our clay courts",
     wide: false,
   },
+  { src: p0.url, alt: "Group drills and good vibes on clay", wide: false },
+  { src: p1.url, alt: "Our happy tennis crew after training", wide: true },
+  { src: p2.url, alt: "Smiles and racquets after a great session", wide: false },
+  { src: p3.url, alt: "Coaching time with the whole group", wide: false },
+  { src: p4.url, alt: "Sunny clay courts waiting for us", wide: true },
+  { src: p5.url, alt: "Golden evening light over the courts", wide: false },
+  { src: p6.url, alt: "Sunset glow behind the club courts", wide: false },
+  { src: p7.url, alt: "Flowers, clay and the winter dome", wide: true },
 ];
 
 export const Route = createFileRoute("/photos")({
@@ -72,6 +88,7 @@ function PhotosPage() {
                 loading="lazy"
                 className={photo.wide ? "aspect-[4/3] w-full object-cover sm:aspect-[16/9]" : "aspect-[4/5] w-full object-cover"}
               />
+              <figcaption className="px-4 py-3 text-sm font-medium text-ink/80">{photo.alt}</figcaption>
             </figure>
           ))}
         </div>
