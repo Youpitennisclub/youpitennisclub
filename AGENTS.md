@@ -1,5 +1,7 @@
 # Architecture
 
+- Date-scoped calendar exclusions live in a browser-safe availability helper with unit tests so one-off coach changes do not alter other schedules.
+
 - Render nationality flags as CDN-backed image assets rather than emoji or country-code text so Chrome displays them consistently across operating systems.
 
 - Shared public navigation lives in `src/components/SiteHeader.tsx` so desktop and mobile menus stay consistent across content routes.

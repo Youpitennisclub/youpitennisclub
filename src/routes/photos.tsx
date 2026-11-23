@@ -11,8 +11,8 @@ import p2 from "@/assets/photos/IMG_20260731_161002.jpg.asset.json";
 import p3 from "@/assets/photos/IMG_20260820_181152.jpg.asset.json";
 import p4 from "@/assets/photos/IMG_20260810_181645.jpg.asset.json";
 import p5 from "@/assets/photos/IMG_20260708_203415.jpg.asset.json";
-import p6 from "@/assets/photos/IMG_20260925_182909.jpg.asset.json";
 import p7 from "@/assets/photos/IMG_20260925_182943.jpg.asset.json";
+import montage from "@/assets/videos/youpi-tennis-club-montage.mp4.asset.json";
 
 const TITLE = "Photos — Youpi Tennis Club";
 const DESCRIPTION =
@@ -35,12 +35,11 @@ const PHOTOS = [
     wide: false,
   },
   { src: p0.url, alt: "Group drills and good vibes on clay", wide: false },
-  { src: p1.url, alt: "Our happy tennis crew after training", wide: true },
+  { src: p1.url, alt: "Summer Camp 2026", wide: true },
   { src: p2.url, alt: "Smiles and racquets after a great session", wide: false },
-  { src: p3.url, alt: "Coaching time with the whole group", wide: false },
+  { src: p3.url, alt: "Warm-up by the Summer Camp", wide: false },
   { src: p4.url, alt: "Sunny clay courts waiting for us", wide: true },
   { src: p5.url, alt: "Golden evening light over the courts", wide: false },
-  { src: p6.url, alt: "Sunset glow behind the club courts", wide: false },
   { src: p7.url, alt: "Flowers, clay and the winter dome", wide: true },
 ];
 
@@ -53,8 +52,6 @@ export const Route = createFileRoute("/photos")({
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: sunsetWide.url },
-      { name: "twitter:image", content: sunsetWide.url },
     ],
     links: [{ rel: "canonical", href: "https://youpitennisclub.com/photos" }],
   }),
@@ -91,6 +88,10 @@ function PhotosPage() {
               <figcaption className="px-4 py-3 text-sm font-medium text-ink/80">{photo.alt}</figcaption>
             </figure>
           ))}
+          <figure className="overflow-hidden rounded-2xl border-2 border-ink/10 shadow-sm sm:col-span-2">
+            <video src={montage.url} controls playsInline preload="metadata" aria-label="Summer Camp in action" className="aspect-video w-full" />
+            <figcaption className="px-4 py-3 text-sm font-medium text-ink/80">Summer Camp in action</figcaption>
+          </figure>
         </div>
       </section>
     </main>

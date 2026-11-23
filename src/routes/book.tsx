@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { playerLabel } from "@/lib/player-label";
+import { isRemovedMondayHour } from "@/lib/calendar-availability";
 import { Button } from "@/components/ui/button";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { CopyNumberButton } from "@/components/CopyNumberButton";
@@ -456,18 +457,13 @@ function buildSlotsForDate(date: Date): Slot[] {
   }
   if (REST_DAYS.includes(dateStr)) return [];
   const removed = REMOVED_HOURS[dateStr];
-  const kept = removed ? slots.filter((s) => !removed.includes(s.start.getHours())) : slots;
+  const kept = slots.filter((s) => !removed?.includes(s.start.getHours()) && !isRemovedMondayHour(dateStr, s.start.getHours()));
   return kept.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
 /** One-off removals: these start hours are not offered on that single date only. */
 /** Rest days: nothing bookable. */
 const REST_DAYS = ["2026-12-24", "2026-12-31"];
-
-/** Players added by the coach directly (shown in the slot, key = date + start hour + club). */
-const MANUAL_PARTICIPANTS: Record<string, string[][]> = {
-  "2026-11-23T20-alemannia": [["Matteo", "Be"], ["Apostolos", "Be"], ["Alexandra", "Cl"], ["Andrea", "Vi"]],
-};
 
 const REMOVED_HOURS: Record<string, number[]> = {
   "2026-12-11": [20, 21], // Fri 11.12 — Christmas Dinner instead
@@ -753,16 +749,11 @@ function BookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked]);
 
-  const participantsFor = (slot: Slot): (PublicBooking & { manual?: boolean })[] => [
-    ...bookings.filter(
+  const participantsFor = (slot: Slot): PublicBooking[] => bookings.filter(
       (b) =>
         new Date(b.starts_at).getTime() === slot.start.getTime() &&
         (b.venue ?? "alemannia") === slot.venue,
-    ),
-    ...(MANUAL_PARTICIPANTS[`${ymd(slot.start)}T${slot.start.getHours()}-${slot.venue}`] ?? []).map(([first_name, last_initials]) => ({
-      starts_at: slot.start.toISOString(), level: "intermediate" as Level, venue: slot.venue, first_name: first_name!, last_initials: last_initials!, photo_url: null, manual: true,
-    })),
-  ];
+    );
 
   const isFull = (slot: Slot) => participantsFor(slot).length >= MAX_PER_SLOT;
   const isPast = (slot: Slot) => !canJoin(slot.start.getTime(), 0);
@@ -1030,10 +1021,10 @@ function BookPage() {
                               >
                                 <div className="font-bold text-lg xl:text-base">{fmtTime(slot.start)}–{endTime(slot)}</div>
                                 <div className="mt-2 flex flex-wrap gap-2"><span className={`rounded-full px-2 py-1 font-semibold ${VENUE_STYLE[slot.venue]}`}>{VENUE_LABEL[slot.venue]}</span><span className="rounded bg-muted px-2 py-1 text-muted-foreground">{slotOutdoor(slot) ? "☀️ Outdoor" : "🌙 Indoor"}</span></div>
-                                {parts[0] && !parts[0].manual && !compatibleLevels(level, parts[0].level) && <div className="mt-1 sm:mt-2 font-semibold">{LEVEL_LABEL[parts[0].level]}</div>}
+                                {parts[0] && !compatibleLevels(level, parts[0].level) && <div className="mt-1 sm:mt-2 font-semibold">{LEVEL_LABEL[parts[0].level]}</div>}
                                 <p className="mt-1 sm:mt-2 font-normal text-muted-foreground">{parts.length === 0 ? "0/4 players 👥" : parts.length === 1 ? "⏳ 1/4 · waiting for 1 more" : parts.length === 4 ? "🔒 Full · 4/4" : `✅ Confirmed · ${parts.length}/4`}</p>
                                 <div className="mt-2 sm:mt-3 flex flex-wrap gap-1 sm:gap-2">
-                                  {parts.map((p,i) => <span key={i} title={p.manual ? undefined : LEVEL_LABEL[p.level]} aria-label={p.manual ? playerLabel(p.first_name,p.last_initials) : `${playerLabel(p.first_name,p.last_initials)} — ${LEVEL_LABEL[p.level]}`} className={`max-w-full rounded-full border px-2 py-1 sm:px-3 sm:py-1.5 font-semibold break-words ${p.manual ? "bg-muted text-ink border-border" : LEVEL_STYLE[p.level]}`}>{playerLabel(p.first_name,p.last_initials)}</span>)}
+                                  {parts.map((p,i) => <span key={i} title={LEVEL_LABEL[p.level]} aria-label={`${playerLabel(p.first_name,p.last_initials)} — ${LEVEL_LABEL[p.level]}`} className={`max-w-full rounded-full border px-2 py-1 sm:px-3 sm:py-1.5 font-semibold break-words ${LEVEL_STYLE[p.level]}`}>{playerLabel(p.first_name,p.last_initials)}</span>)}
                                   <span className="sm:hidden self-center font-normal text-muted-foreground">{MAX_PER_SLOT-parts.length > 0 ? `${MAX_PER_SLOT-parts.length} places left` : ""}</span>
                                   {Array.from({length: Math.max(0, MAX_PER_SLOT-parts.length)},(_,i) => <span key={`free-${i}`} className="hidden sm:inline rounded-full border border-dashed border-border bg-muted px-3 py-1.5 font-normal text-muted-foreground">free spot</span>)}
                                 </div>

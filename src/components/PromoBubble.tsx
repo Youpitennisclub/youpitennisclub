@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const MESSAGES = [
   { text: "🎅🎄 Christmas holidays = lots of free slots! Come train or play with us 🎾", to: "/book", hash: "calendar" },
@@ -12,6 +13,7 @@ const KEY = "youpi-promo-closed";
 export function PromoBubble() {
   const [visible, setVisible] = useState(false);
   const [index, setIndex] = useState(0);
+  const [scrollHidden, setScrollHidden] = useState(false);
 
   useEffect(() => {
     if (sessionStorage.getItem(KEY)) return;
@@ -26,23 +28,35 @@ export function PromoBubble() {
     const i = setInterval(() => setIndex((n) => (n + 1) % MESSAGES.length), 6000);
     return () => clearInterval(i);
   }, [visible]);
+  useEffect(() => {
+    let previous = window.scrollY;
+    const onScroll = () => {
+      const current = window.scrollY;
+      if (Math.abs(current - previous) < 8) return;
+      setScrollHidden(current > previous && current > 40);
+      previous = current;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   if (!visible) return null;
-  const msg = MESSAGES[index]!;
+  const msg = MESSAGES[index];
+  if (!msg) return null;
   return (
-    <div className="promo-bounce pointer-events-none fixed bottom-20 right-3 z-40 w-[min(13rem,calc(100vw-1.5rem))] sm:bottom-6 sm:right-6 sm:w-72">
-      <div className="pointer-events-auto relative rounded-2xl border-2 border-clay bg-background p-3 pr-8 shadow-lg sm:p-4 sm:pr-9">
-        <Link to={msg.to} hash={msg.hash} className="block text-xs font-semibold leading-snug text-ink hover:text-clay sm:text-sm">
+    <div className={`promo-position pointer-events-none fixed z-40 ${scrollHidden ? "promo-scroll-hidden" : ""}`}>
+      <div className="promo-bounce promo-glow pointer-events-auto relative rounded-2xl border-4 border-clay bg-card p-5 pr-12 sm:p-6 sm:pr-14">
+        <Link to={msg.to} hash={msg.hash} className="block text-lg font-bold leading-snug text-ink hover:text-clay sm:text-xl">
           {msg.text}
         </Link>
-        <button
+        <Button variant="ghost" size="icon"
           type="button"
           aria-label="Close"
           onClick={() => { sessionStorage.setItem(KEY, "1"); setVisible(false); }}
-          className="absolute right-1.5 top-1.5 rounded-full p-1 text-ink/60 hover:bg-muted hover:text-ink"
+          className="absolute right-1.5 top-1.5 rounded-full text-ink hover:bg-muted"
         >
           <X className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
     </div>
   );
