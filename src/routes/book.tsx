@@ -198,6 +198,16 @@ const SPECIAL_90MIN_DAYS: Record<string, number> = {
 const EXTRA_60MIN_DAYS: Record<string, number[]> = {
   "2026-10-09": [16], // Fri 09.10 — 16:00–17:00 outdoor
   "2026-10-10": [16, 17], // Sat 10.10 — 16:00–17:00 & 17:00–18:00
+  "2026-12-06": [11, 12], // Sun 06.12 — 11:00–12:00 & 12:00–13:00
+};
+/** Additional holiday BFC slots; existing clubs and hours on those dates stay unchanged. */
+const HOLIDAY_BFC_HOURS: Record<string, number[]> = {
+  "2026-12-25": [15, 16, 17, 18, 19], // Fri 25.12 — 15:00–20:00
+  "2026-12-26": [13, 14, 15], // Sat 26.12 — 13:00–16:00
+  "2026-12-28": [17, 18, 19], // Mon 28.12 — 17:00–20:00
+  "2026-12-29": [17, 18, 19], // Tue 29.12 — 17:00–20:00
+  "2026-12-30": [17, 18, 19], // Wed 30.12 — 17:00–20:00
+  "2027-01-02": [13, 14], // Sat 02.01 — 13:00–15:00
 };
 /** Indoor 1-hour slots at BFC Alemannia — labelled INDOOR in the calendar. */
 const INDOOR_60MIN_DAYS: Record<string, number[]> = {
@@ -346,7 +356,7 @@ function groupMin(_start: Date) {
   return MIN_PLAYERS;
 }
 
-function buildSlotsForDate(date: Date): Slot[] {
+export function buildSlotsForDate(date: Date): Slot[] {
   const day = date.getDay();
   if (ymd(date) < FIRST_OPEN_DAY) return [];
 
@@ -382,6 +392,8 @@ function buildSlotsForDate(date: Date): Slot[] {
     for (const h of effectiveHours) {
       // Mon 12.10: slots only from 15:00.
       if (ymd(date) === "2026-10-12" && h < 15) continue;
+      // From December 2026, TC Longline Fridays start at 14:00.
+      if (club === "longline" && day === 5 && ymd(date) >= "2026-12-02" && (h === 12 || h === 13)) continue;
       if (isCampDay && h >= 18) continue;
       const d = new Date(date);
       d.setHours(h, 0, 0, 0);
@@ -455,6 +467,13 @@ function buildSlotsForDate(date: Date): Slot[] {
       slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
     }
   }
+  // Additional BFC holiday slots, kept separate so no existing club slot is displaced.
+  for (const h of HOLIDAY_BFC_HOURS[dateStr] ?? []) {
+    if (slots.some(s => s.venue === "alemannia" && s.start.getHours() === h)) continue;
+    const d = new Date(date);
+    d.setHours(h, 0, 0, 0);
+    slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
+  }
   if (REST_DAYS.includes(dateStr)) return [];
   const removed = REMOVED_HOURS[dateStr];
   const kept = slots.filter((s) => !removed?.includes(s.start.getHours()) && !isRemovedMondayHour(dateStr, s.start.getHours()));
@@ -463,7 +482,7 @@ function buildSlotsForDate(date: Date): Slot[] {
 
 /** One-off removals: these start hours are not offered on that single date only. */
 /** Rest days: nothing bookable. */
-const REST_DAYS = ["2026-12-24", "2026-12-31"];
+const REST_DAYS = ["2026-12-05", "2026-12-24", "2026-12-31"];
 
 const REMOVED_HOURS: Record<string, number[]> = {
   "2026-12-11": [20, 21], // Fri 11.12 — Christmas Dinner instead
@@ -1655,6 +1674,7 @@ function BookPage() {
             const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hour12: false }).format(selectedSlot.start));
             const need = maxSessionPriceCents({ venue: selectedSlot.venue, hour, nonMember: false, duration: selectedSlot.duration, outdoor: slotOutdoor(selectedSlot) });
             const avail = credits?.available_cents ?? 0;
+            if (avail === 0) return null;
             return (
               <div className="mt-4 rounded-2xl border-2 border-ink/10 p-4 text-sm">
                 <div className="flex justify-between gap-3">
@@ -1671,7 +1691,6 @@ function BookPage() {
           })()}
 
           <p className="mt-4 text-sm text-muted-foreground">{BOOKING_NOTICE}</p>
-          <p className="mt-3 rounded-xl border-2 border-destructive bg-destructive/10 p-3 text-sm font-bold text-ink">⏰ {CANCELLATION_POLICY} <span className="font-normal">{PARTNER_CANCELLATION_NOTE}</span></p>
           <p className="mt-3 text-muted-foreground">👤 Your first name and the first 2 letters of your last name are visible to other players.</p>
           <h3 className="font-display text-xl uppercase mt-6 mb-3">Your details</h3>
           <form onSubmit={submit} className="grid gap-3">
@@ -1763,22 +1782,14 @@ function BookPage() {
               );
             })()}
 
+            <p className="mt-3 text-xs text-muted-foreground">⏰ Free cancellation up to 48 hours before. After that, the full price is due (also for Urban Sports Club and Wellhub members, without the platform discount).</p>
             <Button
               type="submit"
               disabled={submitting}
-              className="mt-3 px-7 py-5 rounded-2xl bg-violet text-violet-foreground font-semibold text-lg hover:opacity-90 transition disabled:opacity-50"
+              className="mt-2 px-7 py-5 rounded-2xl bg-violet text-violet-foreground font-semibold text-lg hover:opacity-90 transition disabled:opacity-50"
             >
               {submitting ? "Booking…" : "Confirmation 🎾"}
             </Button>
-            <div className="mt-3 rounded-2xl bg-destructive/10 border-2 border-destructive p-4">
-              <div className="font-display text-lg sm:text-xl uppercase text-destructive leading-tight">
-                Free cancellation up to 48h; within 48h payment remains due unless replaced
-              </div>
-              <p className="mt-2 text-sm font-semibold text-ink">
-                {CANCELLATION_POLICY} {PARTNER_CANCELLATION_NOTE} Bookings made less than 48 hours before are binding immediately.
-              </p>
-            </div>
-
 
 
           </form>
