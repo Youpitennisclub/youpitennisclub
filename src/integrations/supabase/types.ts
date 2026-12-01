@@ -19,6 +19,7 @@ export type Database = {
           starts_at: string
           venue: string
         }
+        ComputedFields: never
         Insert: {
           starts_at: string
           venue: string
@@ -35,6 +36,7 @@ export type Database = {
           id: boolean
           secret: string
         }
+        ComputedFields: never
         Insert: {
           callback_url: string
           id?: boolean
@@ -58,6 +60,7 @@ export type Database = {
           sent_at: string | null
           subject: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           body: string
@@ -106,6 +109,7 @@ export type Database = {
           user_id: string | null
           venue: string
         }
+        ComputedFields: never
         Insert: {
           cancel_token?: string
           cancelled_at?: string | null
@@ -167,6 +171,7 @@ export type Database = {
           reason: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_cents: number
           booking_id?: string | null
@@ -196,6 +201,7 @@ export type Database = {
           photo_url: string | null
           rating: number
         }
+        ComputedFields: never
         Insert: {
           comment: string
           created_at?: string
@@ -224,6 +230,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance_cents?: number
           updated_at?: string
@@ -250,6 +257,7 @@ export type Database = {
           price_cents: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancelled_at?: string | null
           created_at?: string
@@ -294,7 +302,10 @@ export type Database = {
       }
       booking_email: {
         Args: {
-          b: Database["public"]["Tables"]["bookings"]["Row"]
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
           kind: string
           n: number
         }
@@ -305,7 +316,13 @@ export type Database = {
         Returns: string
       }
       booking_unit_price: {
-        Args: { b: Database["public"]["Tables"]["bookings"]["Row"]; n: number }
+        Args: {
+          b: Omit<
+            Database["public"]["Tables"]["bookings"]["Row"],
+            Database["public"]["Tables"]["bookings"]["ComputedFields"]
+          >
+          n: number
+        }
         Returns: number
       }
       cancel_booking_v2: {
@@ -314,7 +331,7 @@ export type Database = {
       }
       cancel_tournament: { Args: { p_user: string }; Returns: Json }
       claim_booking_notifications: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           attempts: number
           body: string
@@ -333,7 +350,10 @@ export type Database = {
         }
       }
       create_booking_v2: { Args: { p: Json }; Returns: Json }
-      expire_lone_bookings: { Args: never; Returns: undefined }
+      expire_lone_bookings: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_public_bookings: {
         Args: { from_ts: string }
         Returns: {
@@ -347,7 +367,7 @@ export type Database = {
         }[]
       }
       get_public_feedback: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           comment: string
           created_at: string
@@ -363,7 +383,10 @@ export type Database = {
         Args: { t: string; v: string }
         Returns: undefined
       }
-      retry_booking_notifications: { Args: never; Returns: undefined }
+      retry_booking_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       submit_feedback: {
         Args: {
           _comment: string
@@ -376,14 +399,14 @@ export type Database = {
         Returns: undefined
       }
       tournament_players: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           first_name: string
           last_initial: string
         }[]
       }
       tournament_spots: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           hour: number
           taken: number
