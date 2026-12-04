@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { playerLabel } from "@/lib/player-label";
-import { isRemovedMondayHour } from "@/lib/calendar-availability";
+import { isRemovedLonglineDate, isRemovedMondayHour } from "@/lib/calendar-availability";
 import { Button } from "@/components/ui/button";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { CopyNumberButton } from "@/components/CopyNumberButton";
@@ -476,7 +476,11 @@ export function buildSlotsForDate(date: Date): Slot[] {
   }
   if (REST_DAYS.includes(dateStr)) return [];
   const removed = REMOVED_HOURS[dateStr];
-  const kept = slots.filter((s) => !removed?.includes(s.start.getHours()) && !isRemovedMondayHour(dateStr, s.start.getHours()));
+  const kept = slots.filter((s) =>
+    !removed?.includes(s.start.getHours()) &&
+    !isRemovedMondayHour(dateStr, s.start.getHours()) &&
+    !(s.venue === "longline" && isRemovedLonglineDate(dateStr))
+  );
   return kept.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 

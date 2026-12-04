@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Remove the ended ePassi partnership everywhere and close only TC Longline on 25–26 Dec 2026 and 1 Jan 2027, without notifications.
+
 - [x] 1 Dec 2026 upload: hourly booking lifecycle, 5 Dec rest day without notifications, 6 Dec BFC group, holiday BFC slots, shorter Friday Longline hours, shorter booking modal, database cost estimate.
 
 - [x] Follow-up: removed Monday 13–16 through March; November 23 has four real confirmed Advanced bookings; specified captions/photo removal and montage added; enlarged scroll-aware promo verified on desktop/mobile; 27 tests passed.

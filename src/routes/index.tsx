@@ -7,7 +7,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import posterAsset from "@/assets/youpi-court.jpg.asset.json";
 import wellhubLogoAsset from "@/assets/wellhub-logo.png.asset.json";
 import urbanSportsClubLogoAsset from "@/assets/urban-sports-club-logo.png.asset.json";
-import epassiLogoAsset from "@/assets/epassi-logo.png.asset.json";
 import franceFlag from "@/assets/flags/fr.png.asset.json";
 import germanyFlag from "@/assets/flags/de.png.asset.json";
 import usaFlag from "@/assets/flags/us.png.asset.json";
@@ -211,27 +210,6 @@ function Index() {
               pill="From 15 October 2026"
             />
 
-            <PartnerBubble
-              bandClass="grid-cols-1 lg:min-w-[26rem]"
-              band={
-                <span className="flex flex-col items-center gap-1 px-4 py-1">
-                  <img
-                    src={epassiLogoAsset.url}
-                    alt="Epassi"
-                    width={600}
-                    height={146}
-                    className="h-9 w-auto min-w-0 max-w-full object-contain md:h-11 lg:h-12"
-                  />
-                  <span className="font-sans text-xs font-normal text-ink/60 md:text-sm">
-                    (ex Hansefit)
-                  </span>
-                </span>
-              }
-              headline={`€${PARTNER_DISCOUNT} off every tennis session`}
-              note="For Epassi (ex Hansefit) members — 1 session per day."
-              pill="From 01 December 2026"
-            />
-
 
             <Link to="/book" className="block text-center mt-6 px-7 py-4 rounded-full bg-violet text-violet-foreground font-semibold hover:opacity-90 transition">
               Book Your Winter Season →
@@ -372,7 +350,7 @@ function Index() {
             { q: "I don't speak German. Is that ok?", a: "Absolutely — most of our community is international. Lessons run in English by default." },
             { q: "Do I need my own racket?", a: "No — but you can rent a racket for €2 per session." },
             { q: "How do I pay?", a: "PayPal, SEPA or cash on court. Packs are non-refundable but transferable." },
-            { q: "What advantage do I get with Wellhub, Urban Sports Club or Epassi (ex Hansefit)?", a: "With a Wellhub or Urban Sports Club membership on a Classic plan or higher, or an Epassi (ex Hansefit) card, you get €7 off every tennis session — up to 4 discounted sessions per month — at BFC Alemannia and TC Longline. Wellhub and Urban Sports Club: from 15 October 2026. Epassi (ex Hansefit): from 01 December 2026, 1 check-in per day. Just bring your membership and check in on site: the €7 is deducted after your session. The discount also works with the €200 Credit Pack." },
+            { q: "What advantage do I get with Wellhub or Urban Sports Club?", a: "With a Wellhub or Urban Sports Club membership on a Classic plan or higher, you get €7 off every tennis session — up to 4 discounted sessions per month — at BFC Alemannia and TC Longline. Wellhub and Urban Sports Club: from 15 October 2026. Just bring your membership and check in on site: the €7 is deducted after your session. The discount also works with the €200 Credit Pack." },
           ].map((f) => (
             <details key={f.q} className="group py-6 cursor-pointer">
               <summary className="flex items-start justify-between gap-4 font-display text-lg sm:text-xl uppercase list-none">

@@ -9,7 +9,7 @@ const TWO_LOGO_COLS = "grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]";
 /**
  * Partner benefit bubble on the home page: partner marks in a yellow band on the left,
  * the discount wording on the right. One design for every partner
- * (Wellhub + Urban Sports Club, Epassi …) so the bubbles always match each other.
+ * (Wellhub + Urban Sports Club) so the bubbles always match each other.
  */
 export function PartnerBubble({
   band,

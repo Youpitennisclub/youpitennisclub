@@ -1,7 +1,7 @@
 /** Winter season price grid — 1 hour, per person. */
 export type PriceVenue = "alemannia" | "longline";
 
-/** Partner benefit available at both clubs for eligible members (Wellhub, Urban Sports Club, Epassi). */
+/** Partner benefit available at both clubs for eligible members (Wellhub, Urban Sports Club). */
 export const PARTNER_DISCOUNT = 7;
 
 export type PriceTier = {

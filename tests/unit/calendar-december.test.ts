@@ -38,4 +38,13 @@ describe("December 2026 calendar changes", () => {
     expect(hoursFor("2027-03-26", "longline")).toEqual([14, 15, 16]);
     expect(hoursFor("2026-11-27", "longline")).toEqual([12, 13, 14, 15, 16]);
   });
+
+  it.each([
+    ["2026-12-25", [15, 16, 17, 18, 19, 20, 21]],
+    ["2026-12-26", [13, 14, 15]],
+    ["2027-01-01", [20, 21]],
+  ])("removes every TC Longline slot on %s while preserving BFC Alemannia", (date, bfcHours) => {
+    expect(hoursFor(date, "longline")).toEqual([]);
+    expect(hoursFor(date, "alemannia")).toEqual(bfcHours);
+  });
 });
