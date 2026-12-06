@@ -81,3 +81,58 @@ export const adminAdjustCredits = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { balance_cents: balance as number };
   });
+
+export type AdminCreditDashboardStudent = {
+  id: string;
+  name: string;
+  email: string;
+  top_up_count: number;
+  last_top_up_at: string;
+  last_top_up_reason: string;
+  total_added_cents: number;
+  balance_cents: number;
+};
+
+/** Admin: aggregated credit history, returned only after the coach session is verified. */
+export const adminCreditDashboard = createServerFn({ method: "POST" }).handler(async (): Promise<AdminCreditDashboardStudent[]> => {
+  await assertAdmin();
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [{ data: users, error: usersError }, { data: transactions, error: transactionsError }, { data: credits, error: creditsError }] = await Promise.all([
+    supabaseAdmin.auth.admin.listUsers({ perPage: 1000 }),
+    supabaseAdmin.from("credit_transactions").select("user_id,amount_cents,reason,created_at").order("created_at", { ascending: false }),
+    supabaseAdmin.from("student_credits").select("user_id,balance_cents"),
+  ]);
+  if (usersError) throw new Error(usersError.message);
+  if (transactionsError) throw new Error(transactionsError.message);
+  if (creditsError) throw new Error(creditsError.message);
+
+  const totals = new Map<string, { count: number; added: number; lastAt: string; lastReason: string }>();
+  for (const transaction of transactions ?? []) {
+    if (transaction.amount_cents <= 0) continue;
+    const current = totals.get(transaction.user_id) ?? { count: 0, added: 0, lastAt: transaction.created_at, lastReason: transaction.reason };
+    current.count += 1;
+    current.added += transaction.amount_cents;
+    if (transaction.created_at >= current.lastAt) {
+      current.lastAt = transaction.created_at;
+      current.lastReason = transaction.reason;
+    }
+    totals.set(transaction.user_id, current);
+  }
+  const balances = new Map((credits ?? []).map((credit) => [credit.user_id, credit.balance_cents]));
+
+  return users.users.flatMap((user) => {
+    const total = totals.get(user.id);
+    if (!total) return [];
+    const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+    return [{
+      id: user.id,
+      email: user.email ?? "",
+      name: `${String(metadata["first_name"] ?? "")} ${String(metadata["last_name"] ?? "")}`.trim(),
+      top_up_count: total.count,
+      last_top_up_at: total.lastAt,
+      last_top_up_reason: total.lastReason,
+      total_added_cents: total.added,
+      balance_cents: balances.get(user.id) ?? 0,
+    }];
+  }).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+});

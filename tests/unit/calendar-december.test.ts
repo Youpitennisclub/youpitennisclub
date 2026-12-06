@@ -24,6 +24,10 @@ describe("December 2026 calendar changes", () => {
     }
   });
 
+  it("adds only the 14:00 TC Longline slot on 19 December and keeps 15:00", () => {
+    expect(hoursFor("2026-12-19", "longline")).toEqual([14, 15]);
+  });
+
   it("adds the requested BFC holiday hours", () => {
     expect(hoursFor("2026-12-25", "alemannia")).toEqual(expect.arrayContaining([15, 16, 17, 18, 19]));
     expect(hoursFor("2026-12-26", "alemannia")).toEqual([13, 14, 15]);
