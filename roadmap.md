@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Add coach-only past-booking bubbles, Michael’s and Gareth’s verified booking updates, holiday/Sunday slot changes, revised contact text, and shared Longline Saturday pricing; send no notifications.
+
 - [x] Add Longline 19 Dec 14:00, a server-protected read-only coach credit dashboard, and verified backdated credits for Kristin and Frank; send no notifications.
 
 - [x] Remove the ended ePassi partnership everywhere and close only TC Longline on 25–26 Dec 2026 and 1 Jan 2027, without notifications.

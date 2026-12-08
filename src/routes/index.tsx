@@ -255,18 +255,22 @@ function Index() {
           })}
         </div>
 
-        {/* TC Longline — Friday only, compact */}
+        {/* TC Longline — Friday and Saturday prices from the shared grid */}
         <aside className="mt-6 rounded-2xl border-2 border-clay/35 bg-clay/5 p-5 sm:p-6">
           <div className="mb-4">
             <h3 className="font-display text-[13px] min-[380px]:text-base min-[430px]:text-lg uppercase leading-[1.15]! text-ink break-words">TC Longline</h3>
             <p className="mt-1 text-xs text-muted-foreground">(tennis club)</p>
-            <p className="mt-1 text-sm font-semibold text-clay">Fridays</p>
+            <p className="mt-1 text-sm font-semibold text-clay">Fridays & Saturdays</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {([10, 17] as const).map((h) => {
-              const r = ratesFor("longline", h);
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {([
+              { key: "before", hour: 10, date: "2026-12-18" },
+              { key: "after", hour: 17, date: "2026-12-18" },
+              { key: "weekend", hour: 14, date: "2026-12-19" },
+            ] as const).map((card) => {
+              const r = ratesFor("longline", card.hour, false, card.date);
               return (
-                <div key={h} className="min-w-0 rounded-xl bg-background border border-ink/10 px-4 py-3.5">
+                <div key={card.key} className="min-w-0 rounded-xl bg-background border border-ink/10 px-4 py-3.5">
                   <div className="text-[11px] uppercase tracking-wider font-semibold text-clay">{r.period}</div>
                   <ul className="mt-2 space-y-1.5">
                     {r.rates.map((x) => (

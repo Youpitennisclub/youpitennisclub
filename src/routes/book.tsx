@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { playerLabel } from "@/lib/player-label";
@@ -13,7 +13,7 @@ import { TournamentModal, useTournamentSpots, TOURNAMENT_CAPACITY } from "@/comp
 
 import { BOOKING_NOTICE, CANCELLATION_POLICY, PARTNER_CANCELLATION_NOTE, MAX_PLAYERS, MIN_PLAYERS, canJoin, compatibleLevels } from "@/lib/booking-rules";
 import { createBooking, listMyBookings, cancelMyBooking, getMyCredits } from "@/lib/bookings.functions";
-import { isAdmin } from "@/lib/admin.functions";
+import { adminPastBookings, isAdmin } from "@/lib/admin.functions";
 import { AdminCredits } from "@/components/AdminCredits";
 import { maxSessionPriceCents, sessionPriceCents } from "@/lib/prices";
 import { OUTDOOR_UNTIL, PARTNER_DISCOUNT, isOutdoorSlot, ratesFor } from "@/lib/prices";
@@ -427,6 +427,15 @@ export function buildSlotsForDate(date: Date): Slot[] {
   }
   // Extra indoor slots at BFC Alemannia
   const dateStr = ymd(date);
+  // New Sunday daytime BFC sessions, without duplicating the existing 6 December slots.
+  if (day === 0 && dateStr >= "2026-12-13" && dateStr <= "2027-04-04") {
+    for (const h of [11, 12]) {
+      if (slots.some((s) => s.venue === "alemannia" && s.start.getHours() === h)) continue;
+      const d = new Date(date);
+      d.setHours(h, 0, 0, 0);
+      slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
+    }
+  }
   const nextWeek = dateStr >= "2026-10-26" && dateStr <= "2026-10-30";
   let extraHours: number[] = [];
 
@@ -489,6 +498,7 @@ export function buildSlotsForDate(date: Date): Slot[] {
 const REST_DAYS = ["2026-12-05", "2026-12-24", "2026-12-31"];
 
 const REMOVED_HOURS: Record<string, number[]> = {
+  "2026-12-25": [20, 21], // Christmas Day keeps only BFC 15:00–20:00
   "2026-12-11": [20, 21], // Fri 11.12 — Christmas Dinner instead
   "2026-11-19": [13, 14, 20], // Thu 19.11 — 13:00–15:00 and 20:00–21:00 removed
 };
@@ -582,6 +592,8 @@ function BookPage() {
   });
   const [packAmount, setPackAmount] = useState(String(PACK_PRICE));
   const [bookings, setBookings] = useState<PublicBooking[]>([]);
+  const [pastBookings, setPastBookings] = useState<PublicBooking[]>([]);
+  const pastRequest = useRef(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -632,10 +644,15 @@ function BookPage() {
 
   // Admin: auto-access in the Lovable editor preview, or via the secret admin link cookie.
   const [adminView, setAdminView] = useState(false);
+  const [coachView, setCoachView] = useState(false);
   useEffect(() => {
     const h = window.location.hostname;
     if (h.startsWith("id-preview--") || h === "localhost") setAdminView(true);
-    isAdmin().then((r) => r.admin && setAdminView(true)).catch(() => {});
+    isAdmin().then((r) => {
+      if (!r.admin) return;
+      setAdminView(true);
+      setCoachView(true);
+    }).catch(() => {});
   }, []);
   useEffect(() => {
     if (adminView && !checkingAuth) setUnlocked(true);
@@ -744,6 +761,27 @@ function BookPage() {
     return d;
   }, [weekStart]);
 
+  /** Historical names are coach-only and deliberately absent from the initial page load. */
+  const goToWeek = (next: Date) => {
+    setWeekStart(next);
+    const request = ++pastRequest.current;
+    setPastBookings([]);
+    if (!coachView) return;
+
+    const visibleEnd = new Date(next);
+    visibleEnd.setDate(visibleEnd.getDate() + 14);
+    const to = new Date(Math.min(visibleEnd.getTime(), today.getTime()));
+    if (next.getTime() >= to.getTime()) return;
+
+    void adminPastBookings({ data: { from: next.toISOString(), to: to.toISOString() } })
+      .then((rows) => {
+        if (pastRequest.current === request) setPastBookings(rows);
+      })
+      .catch(() => {
+        if (pastRequest.current === request) toast.error("Couldn't load past bookings.");
+      });
+  };
+
   /** Monday of the week that contains the season's first day — the calendar never goes before it. */
   const FIRST_WEEK_START = useMemo(() => {
     const d = new Date(FIRST_OPEN_DAY);
@@ -772,7 +810,7 @@ function BookPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked]);
 
-  const participantsFor = (slot: Slot): PublicBooking[] => bookings.filter(
+  const participantsFor = (slot: Slot): PublicBooking[] => [...bookings, ...pastBookings].filter(
       (b) =>
         new Date(b.starts_at).getTime() === slot.start.getTime() &&
         (b.venue ?? "alemannia") === slot.venue,
@@ -923,7 +961,7 @@ function BookPage() {
           <p className="mt-2 font-bold">⏰ {CANCELLATION_POLICY}</p>
           <p className="text-sm">{PARTNER_CANCELLATION_NOTE}</p>
           <p className="font-bold">⭐ Urban Sports Club or Wellhub member? Just book here and check in on site: €7 off.</p>
-          <p>Private lesson? <a href={whatsappLink} onClick={handleWhatsAppClick} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1 font-semibold underline"><WhatsAppIcon className="text-[#25D366]" />WhatsApp</a> or <a href="mailto:youpitennisclub@gmail.com?subject=Tennis%20lessons" className="inline-flex min-h-11 items-center gap-1 font-semibold underline"><EmailIcon className="text-clay" />email me</a></p>
+          <p>Private lesson, booking problem or any other question? <a href={whatsappLink} onClick={handleWhatsAppClick} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-1 font-semibold underline"><WhatsAppIcon className="text-[#25D366]" />WhatsApp</a> or <a href="mailto:youpitennisclub@gmail.com?subject=Tennis%20lessons" className="inline-flex min-h-11 items-center gap-1 font-semibold underline"><EmailIcon className="text-clay" />email me</a></p>
         </div>
         <fieldset className="mt-5"><legend className="mb-2 font-semibold">Your level</legend>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -979,7 +1017,7 @@ function BookPage() {
                 <Button
                   onClick={() => {
                     if (prevWeekStart.getTime() < FIRST_WEEK_START.getTime()) return;
-                    setWeekStart(prevWeekStart);
+                    goToWeek(prevWeekStart);
                   }}
                   className="flex-1 md:flex-none px-4 py-2.5 rounded-full border-2 border-ink/15 text-sm font-semibold disabled:opacity-40 hover:bg-muted transition"
                   disabled={prevWeekStart.getTime() < FIRST_WEEK_START.getTime()}
@@ -989,7 +1027,7 @@ function BookPage() {
                 <Button
                   onClick={() => {
                     if (nextWeekStart.getTime() > SEASON_END.getTime()) return;
-                    setWeekStart(nextWeekStart);
+                    goToWeek(nextWeekStart);
                   }}
                   className="flex-1 md:flex-none px-4 py-2.5 rounded-full border-2 border-ink/15 text-sm font-semibold hover:bg-muted transition disabled:opacity-40"
                   disabled={nextWeekStart.getTime() > SEASON_END.getTime()}
@@ -1133,7 +1171,7 @@ function BookPage() {
                 <Button
                   onClick={() => {
                     if (prevWeekStart.getTime() < FIRST_WEEK_START.getTime()) return;
-                    setWeekStart(prevWeekStart);
+                    goToWeek(prevWeekStart);
                   }}
                   className="flex-1 md:flex-none px-4 py-2.5 rounded-full border-2 border-ink/15 text-sm font-semibold disabled:opacity-40 hover:bg-muted transition"
                   disabled={prevWeekStart.getTime() < FIRST_WEEK_START.getTime()}
@@ -1143,7 +1181,7 @@ function BookPage() {
                 <Button
                   onClick={() => {
                     if (nextWeekStart.getTime() > SEASON_END.getTime()) return;
-                    setWeekStart(nextWeekStart);
+                    goToWeek(nextWeekStart);
                   }}
                   className="flex-1 md:flex-none px-4 py-2.5 rounded-full border-2 border-ink/15 text-sm font-semibold hover:bg-muted transition disabled:opacity-40"
                   disabled={nextWeekStart.getTime() > SEASON_END.getTime()}
@@ -1676,7 +1714,7 @@ function BookPage() {
 
           {!selectedSlot.camp && (() => {
             const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hour12: false }).format(selectedSlot.start));
-            const need = maxSessionPriceCents({ venue: selectedSlot.venue, hour, nonMember: false, duration: selectedSlot.duration, outdoor: slotOutdoor(selectedSlot) });
+            const need = maxSessionPriceCents({ venue: selectedSlot.venue, hour, nonMember: false, duration: selectedSlot.duration, outdoor: slotOutdoor(selectedSlot), ymd: ymd(selectedSlot.start) });
             const avail = credits?.available_cents ?? 0;
             if (avail === 0) return null;
             return (

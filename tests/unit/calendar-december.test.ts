@@ -24,6 +24,18 @@ describe("December 2026 calendar changes", () => {
     }
   });
 
+  it("adds 11:00 and 12:00 at BFC on all 17 remaining Sundays without duplicating 6 December", () => {
+    let sundays = 0;
+    for (let day = new Date(2026, 11, 13, 12); day <= new Date(2027, 3, 4, 12); day.setDate(day.getDate() + 7)) {
+      const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+      expect(hoursFor(date, "alemannia")).toEqual([11, 12]);
+      sundays += 1;
+    }
+    expect(sundays).toBe(17);
+    expect(sundays * 2).toBe(34);
+    expect(hoursFor("2026-12-06", "alemannia")).toEqual([11, 12]);
+  });
+
   it("adds only the 14:00 TC Longline slot on 19 December and keeps 15:00", () => {
     expect(hoursFor("2026-12-19", "longline")).toEqual([14, 15]);
   });
@@ -44,7 +56,7 @@ describe("December 2026 calendar changes", () => {
   });
 
   it.each([
-    ["2026-12-25", [15, 16, 17, 18, 19, 20, 21]],
+    ["2026-12-25", [15, 16, 17, 18, 19]],
     ["2026-12-26", [13, 14, 15]],
     ["2027-01-01", [20, 21]],
   ])("removes every TC Longline slot on %s while preserving BFC Alemannia", (date, bfcHours) => {

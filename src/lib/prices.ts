@@ -43,12 +43,15 @@ export function isLonglineSaturday(venue: PriceVenue, ymd?: string) {
 
 export function ratesFor(venue: PriceVenue, hour: number, outdoor = false, ymd?: string) {
   const g = PRICE_GRID[venue];
-  const earlier = hour < g.boundaryHour && !isLonglineSaturday(venue, ymd);
+  const saturday = isLonglineSaturday(venue, ymd);
+  const earlier = hour < g.boundaryHour && !saturday;
   const list = outdoor ? SUMMER_GRID : earlier ? g.before : g.after;
   return {
     period: outdoor
       ? "Outdoor · summer prices"
-      : `${earlier ? "Before" : "From"} ${hourLabel(g.boundaryHour)}`,
+      : saturday
+        ? "Weekend"
+        : `${earlier ? "Before" : "From"} ${hourLabel(g.boundaryHour)}`,
     nonMemberExtra: g.nonMemberExtra,
     rates: list.map((p, i) => ({ n: `${i + 2} players`, p: `€${p}` })),
   };

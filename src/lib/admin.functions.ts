@@ -33,6 +33,52 @@ export const isAdmin = createServerFn({ method: "GET" }).handler(async () => {
   return { admin: !!s.data.admin };
 });
 
+export type AdminPastBooking = {
+  starts_at: string;
+  level: "total_beginner" | "beginner" | "intermediate" | "advanced";
+  venue: "alemannia" | "longline";
+  first_name: string;
+  last_initials: string;
+  photo_url: string | null;
+  confirmed: boolean;
+};
+
+/** Past player bubbles are private to the coach and fetched only for a navigated calendar range. */
+export const adminPastBookings = createServerFn({ method: "POST" })
+  .inputValidator((input: { from: string; to: string }) => {
+    const from = String(input?.from ?? "");
+    const to = String(input?.to ?? "");
+    const fromMs = Date.parse(from);
+    const toMs = Date.parse(to);
+    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs >= toMs || toMs - fromMs > 14 * 24 * 60 * 60 * 1000) {
+      throw new Error("Invalid calendar range");
+    }
+    return { from, to };
+  })
+  .handler(async ({ data }): Promise<AdminPastBooking[]> => {
+    await assertAdmin();
+    const now = new Date().toISOString();
+    if (data.from >= now) return [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("bookings")
+      .select("starts_at,level,first_name,last_name,photo_url,confirmed_at,venue")
+      .gte("starts_at", data.from)
+      .lt("starts_at", data.to < now ? data.to : now)
+      .is("cancelled_at", null)
+      .order("starts_at");
+    if (error) throw new Error("Couldn't load past bookings");
+    return (rows ?? []).map((row) => ({
+      starts_at: row.starts_at,
+      level: row.level,
+      venue: row.venue === "longline" ? "longline" : "alemannia",
+      first_name: row.first_name,
+      last_initials: row.last_name.slice(0, 2).toUpperCase(),
+      photo_url: row.photo_url,
+      confirmed: row.confirmed_at !== null,
+    }));
+  });
+
 async function assertAdmin() {
   if (!process.env["ADMIN_SESSION_SECRET"]) throw new Error("Forbidden");
   const s = await useSession<AdminSession>(cfg());
