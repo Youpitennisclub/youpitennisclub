@@ -3,7 +3,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { playerLabel } from "@/lib/player-label";
-import { isRemovedLonglineDate, isRemovedMondayHour } from "@/lib/calendar-availability";
+import {
+  FIRST_OPEN_DAY,
+  SEASON_END,
+  berlinHourOf,
+  buildSlotsForDate,
+  calendarDay,
+  endTime,
+  fmtDay,
+  fmtLongDay,
+  fmtTime,
+  isOutdoorDay,
+  startOfDay,
+  startOfWeekMonday,
+  ymd,
+} from "@/lib/calendar-schedule";
+import type { Level, Slot, SlotLevel, Venue } from "@/lib/calendar-schedule";
 import { Button } from "@/components/ui/button";
 import { PhotoPicker } from "@/components/PhotoPicker";
 import { CopyNumberButton } from "@/components/CopyNumberButton";
@@ -11,12 +26,12 @@ import { handleWhatsAppClick, useWhatsAppLink, WhatsAppIcon } from "@/components
 import { EmailIcon, WithIcons } from "@/components/WordIcons";
 import { TournamentModal, useTournamentSpots, TOURNAMENT_CAPACITY } from "@/components/TournamentModal";
 
-import { BOOKING_NOTICE, CANCELLATION_POLICY, PARTNER_CANCELLATION_NOTE, MAX_PLAYERS, MIN_PLAYERS, canJoin, compatibleLevels } from "@/lib/booking-rules";
+import { BOOKING_NOTICE, CANCELLATION_POLICY, PARTNER_CANCELLATION_NOTE, MAX_PLAYERS, MIN_PLAYERS, canJoin } from "@/lib/booking-rules";
 import { createBooking, listMyBookings, cancelMyBooking, getMyCredits } from "@/lib/bookings.functions";
 import { adminPastBookings, isAdmin } from "@/lib/admin.functions";
 import { AdminCredits } from "@/components/AdminCredits";
 import { maxSessionPriceCents, sessionPriceCents } from "@/lib/prices";
-import { OUTDOOR_UNTIL, PARTNER_DISCOUNT, isOutdoorSlot, ratesFor } from "@/lib/prices";
+import { PARTNER_DISCOUNT, isOutdoorSlot, ratesFor } from "@/lib/prices";
 import wellhubLogoAsset from "@/assets/wellhub-logo.png.asset.json";
 import urbanSportsClubLogoAsset from "@/assets/urban-sports-club-logo.png.asset.json";
 
@@ -43,12 +58,6 @@ export const Route = createFileRoute("/book")({
   }),
   component: BookPage,
 });
-
-type Level = "total_beginner" | "beginner" | "intermediate" | "advanced";
-/** "open" = mixed slot, no level defined */
-type SlotLevel = Level | "open";
-/** Clubs the sessions take place at. */
-type Venue = "alemannia" | "longline";
 
 const MAX_PER_SLOT = MAX_PLAYERS;
 
@@ -159,93 +168,10 @@ function packProofEmailLink({
   return `mailto:youpitennisclub@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-/** Available court hours (1h slots), per weekday and per club. */
-const CLUB_HOURS: Record<number, { club: Venue; hours: number[] }[]> = {
-  1: [{ club: "alemannia", hours: [13, 14, 15] }], // Mon — BFC Alemannia 13–16h
-  2: [{ club: "alemannia", hours: [12, 13, 14] }], // Tue — BFC Alemannia 12–15h
-  3: [{ club: "alemannia", hours: [14, 15, 16] }], // Wed — BFC Alemannia 14–17h
-  4: [{ club: "alemannia", hours: [12, 13, 14] }], // Thu — BFC Alemannia 12–15h
-  5: [{ club: "longline", hours: [12, 13, 14, 15, 16] }], // Fri — TC Longline 12–17h (11:00 removed for the season)
-  // Sat — no BFC Alemannia slots any more; TC Longline Saturdays are listed in LONGLINE_SATURDAYS.
-};
-
-/** One-off TC Longline Saturday slots (evening rates apply). */
-const LONGLINE_SATURDAYS: Record<string, number[]> = {
-  "2026-11-21": [14, 15],
-  "2026-11-28": [16],
-  "2026-12-05": [15],
-  "2026-12-12": [14, 15],
-  "2026-12-19": [14, 15],
-  "2027-01-02": [14, 15, 16],
-  "2027-01-09": [15, 16],
-  "2027-01-16": [14, 15],
-  "2027-01-23": [14, 15],
-};
-/** BFC Alemannia Monday evening slots 19:00–22:00, until the end of March 2027. */
-const MONDAY_EVENING_HOURS = [19, 20, 21];
-const MONDAY_EVENING_UNTIL = "2027-03-31";
-
-/** Summer camp: 18:30–20:30 (2h), 2 coaches, groups of 4–6. */
-const CAMP_DAYS = ["2026-08-17", "2026-08-18", "2026-08-20"];
-
-/** One-off 90-min slots (17:00–18:30) at BFC Alemannia for the first winter week. */
-const SPECIAL_90MIN_DAYS: Record<string, number> = {
-  "2026-10-07": 17, // Wed 07.10
-  "2026-10-09": 17, // Fri 09.10
-  "2026-10-12": 17, // Mon 12.10
-};
-/** Extra one-off 1-hour slots at BFC Alemannia (outdoor days & one-off additions). */
-const EXTRA_60MIN_DAYS: Record<string, number[]> = {
-  "2026-10-09": [16], // Fri 09.10 — 16:00–17:00 outdoor
-  "2026-10-10": [16, 17], // Sat 10.10 — 16:00–17:00 & 17:00–18:00
-  "2026-12-06": [11, 12], // Sun 06.12 — 11:00–12:00 & 12:00–13:00
-};
-/** Additional holiday BFC slots; existing clubs and hours on those dates stay unchanged. */
-const HOLIDAY_BFC_HOURS: Record<string, number[]> = {
-  "2026-12-25": [15, 16, 17, 18, 19], // Fri 25.12 — 15:00–20:00
-  "2026-12-26": [13, 14, 15], // Sat 26.12 — 13:00–16:00
-  "2026-12-28": [17, 18, 19], // Mon 28.12 — 17:00–20:00
-  "2026-12-29": [17, 18, 19], // Tue 29.12 — 17:00–20:00
-  "2026-12-30": [17, 18, 19], // Wed 30.12 — 17:00–20:00
-  "2027-01-02": [13, 14], // Sat 02.01 — 13:00–15:00
-};
-/** Indoor 1-hour slots at BFC Alemannia — labelled INDOOR in the calendar. */
-const INDOOR_60MIN_DAYS: Record<string, number[]> = {
-  "2026-10-07": [21], // Wed 07.10 — 21:00–22:00 indoor
-  "2026-10-20": [18, 19, 20, 21],
-  "2026-10-21": [18, 19, 20, 21],
-};
-/** Days where regular hours are replaced by special evening slots (BFC Alemannia). */
-const EVENING_ONLY_DAYS: Record<string, number[]> = {
-  "2026-10-08": [20, 21], // Thu 08.10 — 20:00–21:00 & 21:00–22:00 only
-};
-/** Days played outdoor — highlighted in the calendar. */
-const OUTDOOR_DAYS = new Set(["2026-10-07", "2026-10-09"]);
-/** Until OUTDOOR_UNTIL, every weekday offers outdoor slots 12:00–18:00 at BFC Alemannia. */
-/** Outdoor hours on those weekdays (12:00–18:00 = slots starting 12–17). */
-const OUTDOOR_WEEKDAY_HOURS = [12, 13, 14, 15, 16, 17];
-function isOutdoorWeekday(date: Date) {
-  const day = date.getDay();
-  return day >= 1 && day <= 5 && ymd(date) <= OUTDOOR_UNTIL;
-}
-/** Until OUTDOOR_UNTIL, Saturdays are outdoor at BFC Alemannia 12:00–16:00 (replaces the indoor hours). */
-function isOutdoorSaturday(date: Date) {
-  return date.getDay() === 6 && ymd(date) <= OUTDOOR_UNTIL;
-}
 /** Outdoor slot = summer prices (no court fee). */
 function slotOutdoor(slot: { venue: Venue; start: Date; indoor?: boolean }) {
-  return (
-    !slot.indoor &&
-    isOutdoorSlot(slot.venue, ymd(slot.start), berlinHourOf(slot.start))
-  );
+  return !slot.indoor && isOutdoorSlot(slot.venue, ymd(slot.start), berlinHourOf(slot.start));
 }
-function isOutdoorDay(date: Date) {
-  // Evening-only days (e.g. Thu 08.10) are not outdoor days.
-  if (EVENING_ONLY_DAYS[ymd(date)]) return false;
-  return OUTDOOR_DAYS.has(ymd(date)) || isOutdoorWeekday(date) || isOutdoorSaturday(date);
-}
-/** TC Longline winter season starts on this date — no Longline slots before. */
-const LONGLINE_FROM = "2026-10-12";
 
 /* =========================================================================
    COACH SESSIONS — sessions the coach runs directly (booked outside the
@@ -305,15 +231,6 @@ type PublicBooking = {
   confirmed?: boolean;
 };
 
-type Slot = {
-  start: Date;
-  duration: number;
-  level: SlotLevel;
-  venue: Venue;
-  camp?: boolean;
-  indoor?: boolean;
-};
-
 type MyBooking = {
   id: string;
   starts_at: string;
@@ -340,207 +257,9 @@ type Confirmation = {
   priceToCents: number;
 };
 
-function ymd(d: Date) {
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
-
-/** No slots up to and including this date. */
-const FIRST_OPEN_DAY = "2026-10-07";
-/** Last day of the winter season — slots are listed up to and including this date. */
-const SEASON_END = new Date("2027-04-04T23:59:59");
-
 /** Minimum students of the same level to confirm a slot. */
 function groupMin(_start: Date) {
   return MIN_PLAYERS;
-}
-
-export function buildSlotsForDate(date: Date): Slot[] {
-  const day = date.getDay();
-  if (ymd(date) < FIRST_OPEN_DAY) return [];
-
-  const slots: Slot[] = [];
-  const isCampDay = CAMP_DAYS.includes(ymd(date));
-
-  // Special days: evening slots only, regular hours are not offered.
-  const eveningOnly = EVENING_ONLY_DAYS[ymd(date)];
-  if (eveningOnly) {
-    for (const h of eveningOnly) {
-      const d = new Date(date);
-      d.setHours(h, 0, 0, 0);
-      slots.push({ start: d, duration: 60, level: "open", venue: "alemannia" });
-    }
-    return slots.sort((a, b) => a.start.getTime() - b.start.getTime());
-  }
-
-  // 1-hour slots, only at the hours each club actually has free.
-  // Until 24 Oct, every weekday is outdoor at BFC Alemannia 12:00–18:00.
-  const outdoorWeekday = isOutdoorWeekday(date);
-  const dayEntries = [...(CLUB_HOURS[day] ?? [])];
-  // Fridays have no regular BFC hours — add the outdoor ones anyway.
-  if (outdoorWeekday && !dayEntries.some((e) => e.club === "alemannia")) {
-    dayEntries.push({ club: "alemannia", hours: OUTDOOR_WEEKDAY_HOURS });
-  }
-  for (const { club, hours } of dayEntries) {
-    // TC Longline: winter season starts 12 Oct — no Longline slots before that.
-    if (club === "longline" && ymd(date) < LONGLINE_FROM) continue;
-    const effectiveHours =
-      outdoorWeekday && club === "alemannia"
-        ? [...new Set([...hours, ...OUTDOOR_WEEKDAY_HOURS])].sort((a, b) => a - b)
-        : hours;
-    for (const h of effectiveHours) {
-      // Mon 12.10: slots only from 15:00.
-      if (ymd(date) === "2026-10-12" && h < 15) continue;
-      // From December 2026, TC Longline Fridays start at 14:00.
-      if (club === "longline" && day === 5 && ymd(date) >= "2026-12-02" && (h === 12 || h === 13)) continue;
-      if (isCampDay && h >= 18) continue;
-      const d = new Date(date);
-      d.setHours(h, 0, 0, 0);
-      slots.push({ start: d, duration: 60, level: "open", venue: club });
-    }
-  }
-  // Extra one-off 1-hour slots on the outdoor days (BFC Alemannia).
-  for (const h of EXTRA_60MIN_DAYS[ymd(date)] ?? []) {
-    if (slots.some((s) => s.start.getHours() === h)) continue;
-    const d = new Date(date);
-    d.setHours(h, 0, 0, 0);
-    slots.push({ start: d, duration: 60, level: "open", venue: "alemannia" });
-  }
-  // Indoor 1-hour evening slots — highlighted as INDOOR.
-  for (const h of INDOOR_60MIN_DAYS[ymd(date)] ?? []) {
-    const d = new Date(date);
-    d.setHours(h, 0, 0, 0);
-    slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
-  }
-  // One-off 90-min slot 17:00–18:30 at BFC Alemannia.
-  const specialHour = SPECIAL_90MIN_DAYS[ymd(date)];
-  if (specialHour !== undefined && !slots.some((s) => s.start.getHours() === specialHour)) {
-    const d = new Date(date);
-    d.setHours(specialHour, 0, 0, 0);
-    slots.push({ start: d, duration: 90, level: "open", venue: "alemannia" });
-  }
-  if (isCampDay) {
-    const camp = new Date(date);
-    camp.setHours(18, 30, 0, 0);
-    slots.push({ start: camp, duration: 120, level: "open", venue: "alemannia", camp: true });
-  }
-  // Extra indoor slots at BFC Alemannia
-  const dateStr = ymd(date);
-  // New Sunday daytime BFC sessions, without duplicating the existing 6 December slots.
-  if (day === 0 && dateStr >= "2026-12-13" && dateStr <= "2027-04-04") {
-    for (const h of [11, 12]) {
-      if (slots.some((s) => s.venue === "alemannia" && s.start.getHours() === h)) continue;
-      const d = new Date(date);
-      d.setHours(h, 0, 0, 0);
-      slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
-    }
-  }
-  const nextWeek = dateStr >= "2026-10-26" && dateStr <= "2026-10-30";
-  let extraHours: number[] = [];
-
-  if (nextWeek) {
-    extraHours = [18, 19, 20]; // Mon–Fri, 18:00–21:00
-  } else if (dateStr >= "2026-11-02") {
-    if (day === 1) extraHours = [20, 21];      // Monday
-    if (day === 3) extraHours = [21];          // Wednesday
-    if (day === 4 || day === 5) extraHours = [20, 21]; // Thu–Fri
-  }
-
-  for (const h of extraHours) {
-    if (slots.some(s => s.venue === "alemannia" && s.start.getHours() === h)) continue;
-    const d = new Date(date);
-    d.setHours(h, 0, 0, 0);
-    slots.push({
-      start: d,
-      duration: 60,
-      level: "open",
-      venue: "alemannia",
-      indoor: true,
-    });
-  }
-  // TC Longline Saturdays.
-  // Saturdays not listed: TC Longline 14:00–16:00.
-  const satHours = LONGLINE_SATURDAYS[dateStr] ?? (day === 6 && dateStr >= "2026-11-14" && dateStr !== "2027-01-30" ? [14, 15] : []);
-  for (const h of satHours) {
-    const d = new Date(date);
-    d.setHours(h, 0, 0, 0);
-    slots.push({ start: d, duration: 60, level: "open", venue: "longline", indoor: true });
-  }
-  // BFC Alemannia Monday evenings 19:00–22:00 until end of March.
-  if (day === 1 && dateStr >= "2026-11-16" && dateStr <= MONDAY_EVENING_UNTIL) {
-    for (const h of MONDAY_EVENING_HOURS) {
-      if (slots.some(s => s.venue === "alemannia" && s.start.getHours() === h)) continue;
-      const d = new Date(date);
-      d.setHours(h, 0, 0, 0);
-      slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
-    }
-  }
-  // Additional BFC holiday slots, kept separate so no existing club slot is displaced.
-  for (const h of HOLIDAY_BFC_HOURS[dateStr] ?? []) {
-    if (slots.some(s => s.venue === "alemannia" && s.start.getHours() === h)) continue;
-    const d = new Date(date);
-    d.setHours(h, 0, 0, 0);
-    slots.push({ start: d, duration: 60, level: "open", venue: "alemannia", indoor: true });
-  }
-  if (REST_DAYS.includes(dateStr)) return [];
-  const removed = REMOVED_HOURS[dateStr];
-  const kept = slots.filter((s) =>
-    !removed?.includes(s.start.getHours()) &&
-    !isRemovedMondayHour(dateStr, s.start.getHours()) &&
-    !(s.venue === "longline" && isRemovedLonglineDate(dateStr))
-  );
-  return kept.sort((a, b) => a.start.getTime() - b.start.getTime());
-}
-
-/** One-off removals: these start hours are not offered on that single date only. */
-/** Rest days: nothing bookable. */
-const REST_DAYS = ["2026-12-05", "2026-12-24", "2026-12-31"];
-
-const REMOVED_HOURS: Record<string, number[]> = {
-  "2026-12-25": [20, 21], // Christmas Day keeps only BFC 15:00–20:00
-  "2026-12-11": [20, 21], // Fri 11.12 — Christmas Dinner instead
-  "2026-11-19": [13, 14, 20], // Thu 19.11 — 13:00–15:00 and 20:00–21:00 removed
-};
-
-/** Monday of the week containing d — the calendar always starts on Monday (weekStartsOn: 1). */
-function startOfWeekMonday(d: Date) {
-  const x = startOfDay(d);
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-}
-
-function startOfDay(d: Date) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-
-function fmtDay(d: Date, locale = "en-GB") {
-  return d.toLocaleDateString(locale, { weekday: "long", day: "2-digit", month: "long" });
-}
-
-function fmtLongDay(d: Date) {
-  return d.toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long" });
-}
-
-function fmtTime(d: Date) {
-  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-}
-
-function endTime(slot: Slot) {
-  return fmtTime(new Date(slot.start.getTime() + slot.duration * 60000));
-}
-
-/** Wall-clock hour in Berlin — the price grid and the group rules follow it. */
-function berlinHourOf(d: Date) {
-  return Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Berlin",
-      hour: "2-digit",
-      hour12: false,
-    }).format(d),
-  );
 }
 
 function Modal({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
@@ -742,7 +461,7 @@ function BookPage() {
     const arr: Date[] = [];
     for (let i = 0; i < 14; i++) {
       const d = new Date(weekStart);
-      d.setDate(d.getDate() + i);
+      d.setUTCDate(d.getUTCDate() + i);
       if (d.getTime() > SEASON_END.getTime()) break;
       arr.push(d);
     }
@@ -751,13 +470,13 @@ function BookPage() {
 
   const nextWeekStart = useMemo(() => {
     const d = new Date(weekStart);
-    d.setDate(d.getDate() + 7);
+    d.setUTCDate(d.getUTCDate() + 7);
     return d;
   }, [weekStart]);
 
   const prevWeekStart = useMemo(() => {
     const d = new Date(weekStart);
-    d.setDate(d.getDate() - 7);
+    d.setUTCDate(d.getUTCDate() - 7);
     return d;
   }, [weekStart]);
 
@@ -769,7 +488,7 @@ function BookPage() {
     if (!coachView) return;
 
     const visibleEnd = new Date(next);
-    visibleEnd.setDate(visibleEnd.getDate() + 14);
+    visibleEnd.setUTCDate(visibleEnd.getUTCDate() + 14);
     const to = new Date(Math.min(visibleEnd.getTime(), today.getTime()));
     if (next.getTime() >= to.getTime()) return;
 
@@ -784,9 +503,9 @@ function BookPage() {
 
   /** Monday of the week that contains the season's first day — the calendar never goes before it. */
   const FIRST_WEEK_START = useMemo(() => {
-    const d = new Date(FIRST_OPEN_DAY);
-    const daysSinceMonday = (d.getDay() + 6) % 7;
-    d.setDate(d.getDate() - daysSinceMonday);
+    const d = calendarDay(FIRST_OPEN_DAY);
+    const daysSinceMonday = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - daysSinceMonday);
     return d;
   }, []);
 
@@ -816,7 +535,8 @@ function BookPage() {
         (b.venue ?? "alemannia") === slot.venue,
     );
 
-  const isFull = (slot: Slot) => participantsFor(slot).length >= MAX_PER_SLOT;
+  const participantsForLevel = (slot: Slot, atLevel = level) => participantsFor(slot).filter((booking) => booking.level === atLevel);
+  const isFull = (slot: Slot) => participantsForLevel(slot).length >= MAX_PER_SLOT;
   const isPast = (slot: Slot) => !canJoin(slot.start.getTime(), 0);
 
   const openSlot = (slot: Slot) => {
@@ -828,9 +548,7 @@ function BookPage() {
       toast.error("Sign in to book this slot — use the sign-in button above the calendar.");
       return;
     }
-    if (!canJoin(slot.start.getTime(), participantsFor(slot).length)) return;
-    const first = participantsFor(slot)[0];
-    if (first && !compatibleLevels(level, first.level)) setLevel(first.level);
+    if (!canJoin(slot.start.getTime(), participantsForLevel(slot).length)) return;
     if (slot.level !== "open") setLevel(slot.level);
     setSelectedSlot(slot);
   };
@@ -887,7 +605,7 @@ function BookPage() {
         msg.includes("fully booked")
           ? "Sorry, this slot just got fully booked."
           : msg.includes("BOOKING_CLOSED") ? "Bookings close 3 hours before the session."
-          : msg.includes("LEVEL_MISMATCH") ? "Please join a group of your level. Intermediate and Advanced can train together."
+          : msg.includes("INVALID_SLOT") ? "This time is not in the official Berlin schedule. Please choose an available calendar slot."
           : msg.includes("ALREADY_BOOKED") ? "You have already booked this slot."
           : msg.includes("LONE_TOO_LATE") ? "Less than 24 hours before the session, you can only join a group that already has a player."
           : msg.includes("SLOT_CANCELLED") ? "This session was cancelled because there were not enough players."
@@ -1058,7 +776,7 @@ function BookPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3 xl:gap-2">
                 {days.map((day) => {
                   const slots = buildSlotsForDate(day).filter(slot => (clubFilter === "all" || slot.venue === clubFilter));
-                  const isToday = day.toDateString() === new Date().toDateString();
+                  const isToday = ymd(day) === ymd(new Date());
                   const outdoor = isOutdoorDay(day);
                   return (
                     <div
@@ -1072,6 +790,7 @@ function BookPage() {
                         ) : (
                           slots.map((slot) => {
                             const parts = participantsFor(slot);
+                            const levelParts = participantsForLevel(slot);
                             const full = isFull(slot);
                             const past = isPast(slot);
                             return (
@@ -1082,12 +801,12 @@ function BookPage() {
                               >
                                 <div className="font-bold text-lg xl:text-base">{fmtTime(slot.start)}–{endTime(slot)}</div>
                                 <div className="mt-2 flex flex-wrap gap-2"><span className={`rounded-full px-2 py-1 font-semibold ${VENUE_STYLE[slot.venue]}`}>{VENUE_LABEL[slot.venue]}</span><span className="rounded bg-muted px-2 py-1 text-muted-foreground">{slotOutdoor(slot) ? "☀️ Outdoor" : "🌙 Indoor"}</span></div>
-                                {parts[0] && !compatibleLevels(level, parts[0].level) && <div className="mt-1 sm:mt-2 font-semibold">{LEVEL_LABEL[parts[0].level]}</div>}
-                                <p className="mt-1 sm:mt-2 font-normal text-muted-foreground">{parts.length === 0 ? "0/4 players 👥" : parts.length === 1 ? "⏳ 1/4 · waiting for 1 more" : parts.length === 4 ? "🔒 Full · 4/4" : `✅ Confirmed · ${parts.length}/4`}</p>
+                                <div className="mt-1 sm:mt-2 font-semibold">{LEVEL_LABEL[level]}</div>
+                                <p className="mt-1 sm:mt-2 font-normal text-muted-foreground">{levelParts.length === 0 ? "0/4 at your level 👥" : levelParts.length === 1 ? "⏳ 1/4 · waiting for 1 more at your level" : levelParts.length === 4 ? "🔒 Full · 4/4 at your level" : `✅ Confirmed · ${levelParts.length}/4 at your level`}</p>
                                 <div className="mt-2 sm:mt-3 flex flex-wrap gap-1 sm:gap-2">
                                   {parts.map((p,i) => <span key={i} title={LEVEL_LABEL[p.level]} aria-label={`${playerLabel(p.first_name,p.last_initials)} — ${LEVEL_LABEL[p.level]}`} className={`max-w-full rounded-full border px-2 py-1 sm:px-3 sm:py-1.5 font-semibold break-words ${LEVEL_STYLE[p.level]}`}>{playerLabel(p.first_name,p.last_initials)}</span>)}
-                                  <span className="sm:hidden self-center font-normal text-muted-foreground">{MAX_PER_SLOT-parts.length > 0 ? `${MAX_PER_SLOT-parts.length} places left` : ""}</span>
-                                  {Array.from({length: Math.max(0, MAX_PER_SLOT-parts.length)},(_,i) => <span key={`free-${i}`} className="hidden sm:inline rounded-full border border-dashed border-border bg-muted px-3 py-1.5 font-normal text-muted-foreground">free spot</span>)}
+                                  <span className="sm:hidden self-center font-normal text-muted-foreground">{MAX_PER_SLOT-levelParts.length > 0 ? `${MAX_PER_SLOT-levelParts.length} places left at your level` : ""}</span>
+                                  {Array.from({length: Math.max(0, MAX_PER_SLOT-levelParts.length)},(_,i) => <span key={`free-${i}`} className="hidden sm:inline rounded-full border border-dashed border-border bg-muted px-3 py-1.5 font-normal text-muted-foreground">free spot at your level</span>) }
                                 </div>
                               </Button>
                             );
@@ -1648,7 +1367,7 @@ function BookPage() {
           )}
           <div className="mt-2 text-sm text-muted-foreground">
             {selectedSlot.duration} minutes ·{" "}
-            {participantsFor(selectedSlot).length}/{MAX_PER_SLOT} students
+            {participantsForLevel(selectedSlot).length}/{MAX_PER_SLOT} students at your level
           </div>
 
           <div className="mt-4 rounded-2xl bg-muted border-2 border-ink/10 p-4">

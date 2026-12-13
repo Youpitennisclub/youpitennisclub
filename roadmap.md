@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Apply the 13 Dec 2026 booking-correction brief: verify identities and existing records first, make only necessary historical corrections without emails or financial changes, enforce Berlin-time schedule validation for every booking entry point, support independent same-slot groups at every level, and verify desktop/mobile plus daylight-saving behavior.
+
 - [ ] Add coach-only past-booking bubbles, Michael’s and Gareth’s verified booking updates, holiday/Sunday slot changes, revised contact text, and shared Longline Saturday pricing; send no notifications.
 
 - [x] Add Longline 19 Dec 14:00, a server-protected read-only coach credit dashboard, and verified backdated credits for Kristin and Frank; send no notifications.

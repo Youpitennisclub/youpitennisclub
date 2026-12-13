@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { coachEmail, sendMail, siteUrl, wrap } from "./mailer.server";
 import { isOutdoorSlot, sessionPriceCents } from "./prices";
 import { PARTNER_CANCELLATION_NOTE, canCancelFree } from "./booking-rules";
+import { isOfficialBookingSlot } from "./calendar-schedule";
 
 export type Venue = "alemannia" | "longline";
 export type Level = "total_beginner" | "beginner" | "intermediate" | "advanced";
@@ -121,6 +122,9 @@ export async function createBookingRecord(input: {
   starts_at: string; level: Level; venue: Venue; first_name: string; last_name: string;
   email: string; phone: string; photo_url?: string | null; duration: number; camp?: boolean; non_member: boolean; user_id: string;
 }) {
+  if (!isOfficialBookingSlot(input)) {
+    throw new Error("INVALID_SLOT: This time is not in the official Berlin schedule for this club.");
+  }
   const hour = berlinHour(input.starts_at);
   const outdoor = isOutdoorSlot(input.venue, berlinYmd(input.starts_at), hour);
   const prices = [2, 3, 4].map(players => sessionPriceCents({ venue: input.venue, hour, players, nonMember: input.non_member, duration: input.duration, outdoor, ymd: berlinYmd(input.starts_at) }));

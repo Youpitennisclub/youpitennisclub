@@ -7,7 +7,7 @@ export const LONE_PLAYER_CUTOFF_MS = 24 * 60 * 60 * 1000;
 export const BOOKING_NOTICE = "Your session takes place as soon as 2 players of your level have joined. You'll get a confirmation email. The price per person drops with each new player.";
 
 export function compatibleLevels(a: string, b: string) {
-  return a === b || (["intermediate", "advanced"].includes(a) && ["intermediate", "advanced"].includes(b));
+  return a === b;
 }
 
 export function canJoin(startsAt: number, count: number, now = Date.now()) {

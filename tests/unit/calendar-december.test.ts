@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildSlotsForDate } from "../../src/routes/book";
+import { berlinHourOf, buildSlotsForDate, calendarDay } from "../../src/lib/calendar-schedule";
 import { ratesFor } from "../../src/lib/prices";
 
 function hoursFor(date: string, venue: "alemannia" | "longline") {
-  const [year, month, day] = date.split("-").map(Number);
-  return buildSlotsForDate(new Date(year!, month! - 1, day!, 12))
+  return buildSlotsForDate(calendarDay(date))
     .filter((slot) => slot.venue === venue)
-    .map((slot) => slot.start.getHours());
+    .map((slot) => berlinHourOf(slot.start));
 }
 
 describe("December 2026 calendar changes", () => {
@@ -26,8 +25,8 @@ describe("December 2026 calendar changes", () => {
 
   it("adds 11:00 and 12:00 at BFC on all 17 remaining Sundays without duplicating 6 December", () => {
     let sundays = 0;
-    for (let day = new Date(2026, 11, 13, 12); day <= new Date(2027, 3, 4, 12); day.setDate(day.getDate() + 7)) {
-      const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    for (let day = new Date("2026-12-13T12:00:00Z"); day <= new Date("2027-04-04T12:00:00Z"); day.setUTCDate(day.getUTCDate() + 7)) {
+      const date = day.toISOString().slice(0, 10);
       expect(hoursFor(date, "alemannia")).toEqual([11, 12]);
       sundays += 1;
     }

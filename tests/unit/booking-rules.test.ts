@@ -25,8 +25,11 @@ describe("session booking rules", () => {
     expect(shouldExpire(now + 24 * hour + 1, 1, now)).toBe(false);
     expect(shouldExpire(now + 24 * hour, 2, now)).toBe(false);
   });
-  it("intermediate and advanced are compatible, other levels stay separate", () => {
-    expect(compatibleLevels("intermediate", "advanced")).toBe(true);
+  it("keeps every level independent, including intermediate and advanced", () => {
+    expect(compatibleLevels("intermediate", "advanced")).toBe(false);
     expect(compatibleLevels("beginner", "total_beginner")).toBe(false);
+    for (const level of ["total_beginner", "beginner", "intermediate", "advanced"]) {
+      expect(compatibleLevels(level, level)).toBe(true);
+    }
   });
 });
