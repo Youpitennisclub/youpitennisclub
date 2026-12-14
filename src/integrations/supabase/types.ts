@@ -377,6 +377,10 @@ export type Database = {
           rating: number
         }[]
       }
+      is_official_booking_slot: {
+        Args: { d: number; t: string; v: string }
+        Returns: boolean
+      }
       join_tournament: { Args: { p: Json }; Returns: Json }
       my_tournament: { Args: { p_user: string }; Returns: boolean }
       reconcile_booking_slot: {

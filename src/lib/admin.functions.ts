@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { useSession } from "@tanstack/react-start/server";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { isValidCalendarRange } from "./calendar-schedule";
 
 type AdminSession = { admin?: boolean };
 
@@ -50,7 +51,7 @@ export const adminPastBookings = createServerFn({ method: "POST" })
     const to = String(input?.to ?? "");
     const fromMs = Date.parse(from);
     const toMs = Date.parse(to);
-    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs >= toMs || toMs - fromMs > 14 * 24 * 60 * 60 * 1000) {
+    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || !isValidCalendarRange(from, to)) {
       throw new Error("Invalid calendar range");
     }
     return { from, to };

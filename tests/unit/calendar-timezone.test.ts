@@ -4,10 +4,16 @@ import {
   buildSlotsForDate,
   calendarDay,
   isOfficialBookingSlot,
+  isValidCalendarRange,
   ymd,
 } from "../../src/lib/calendar-schedule";
 
 describe("Berlin calendar instants", () => {
+  it("accepts a fourteen-day autumn DST range without accepting longer ranges", () => {
+    expect(isValidCalendarRange("2026-10-18T22:00:00Z", "2026-11-01T23:00:00Z")).toBe(true);
+    expect(isValidCalendarRange("2026-10-18T22:00:00Z", "2026-11-02T23:00:00Z")).toBe(false);
+    expect(isValidCalendarRange("2027-03-21T23:00:00Z", "2027-04-04T22:00:00Z")).toBe(true);
+  });
   it.each([
     ["2026-10-07", 14, "2026-10-07T12:00:00.000Z"], // CEST, UTC+2
     ["2026-10-26", 13, "2026-10-26T12:00:00.000Z"], // CET, UTC+1

@@ -1,6 +1,8 @@
 # Architecture
 
 - Date-scoped calendar exclusions live in a browser-safe availability helper with unit tests so one-off coach changes do not alter other schedules.
+- Official slots and Berlin wall-clock conversion live in `src/lib/calendar-schedule.ts`, shared by the calendar and server validation; navigation uses UTC day markers and query boundaries use Berlin midnight to avoid device-time and DST drift.
+- Group capacity, confirmation, repricing and expiry are scoped to exact level plus venue/time in database RPCs; independent levels must not count toward or block one another.
 
 - Render nationality flags as CDN-backed image assets rather than emoji or country-code text so Chrome displays them consistently across operating systems.
 

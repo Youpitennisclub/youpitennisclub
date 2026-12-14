@@ -95,6 +95,15 @@ export function startOfDay(date: Date): Date {
   return calendarDay(ymd(date));
 }
 
+/** Fourteen Berlin calendar days may span 335, 336, or 337 real hours at DST. */
+export function isValidCalendarRange(from: string, to: string): boolean {
+  const start = new Date(from);
+  const end = new Date(to);
+  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || start >= end) return false;
+  return calendarDay(ymd(end)).getTime() - calendarDay(ymd(start)).getTime() <= 14 * 86400000 &&
+    end.getTime() - start.getTime() <= 14 * 86400000 + 3600000;
+}
+
 /** Monday of the Berlin week containing date. */
 export function startOfWeekMonday(date: Date): Date {
   const result = startOfDay(date);
@@ -199,7 +208,7 @@ export function isOutdoorDay(date: Date): boolean {
 export function buildSlotsForDate(date: Date): Slot[] {
   const dateString = ymd(date);
   const day = weekday(dateString);
-  if (dateString < FIRST_OPEN_DAY) return [];
+  if (dateString < FIRST_OPEN_DAY || dateString > "2027-04-04") return [];
 
   const slots: Slot[] = [];
   const isCampDay = CAMP_DAYS.includes(dateString);

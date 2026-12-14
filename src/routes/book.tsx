@@ -6,6 +6,7 @@ import { playerLabel } from "@/lib/player-label";
 import {
   FIRST_OPEN_DAY,
   SEASON_END,
+  berlinDateTime,
   berlinHourOf,
   buildSlotsForDate,
   calendarDay,
@@ -489,10 +490,11 @@ function BookPage() {
 
     const visibleEnd = new Date(next);
     visibleEnd.setUTCDate(visibleEnd.getUTCDate() + 14);
-    const to = new Date(Math.min(visibleEnd.getTime(), today.getTime()));
-    if (next.getTime() >= to.getTime()) return;
+    const from = berlinDateTime(ymd(next), 0);
+    const to = new Date(Math.min(berlinDateTime(ymd(visibleEnd), 0).getTime(), berlinDateTime(ymd(today), 0).getTime()));
+    if (from.getTime() >= to.getTime()) return;
 
-    void adminPastBookings({ data: { from: next.toISOString(), to: to.toISOString() } })
+    void adminPastBookings({ data: { from: from.toISOString(), to: to.toISOString() } })
       .then((rows) => {
         if (pastRequest.current === request) setPastBookings(rows);
       })
@@ -512,7 +514,7 @@ function BookPage() {
   const loadBookings = async () => {
     setLoading(true);
     const { data, error } = await supabase.rpc("get_public_bookings", {
-      from_ts: today.toISOString(),
+      from_ts: berlinDateTime(ymd(today), 0).toISOString(),
     });
     if (error) {
       console.error(error);

@@ -92,6 +92,13 @@
       "when": 1797204179878,
       "tag": "0012_independent_level_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797291705147,
+      "tag": "0013_validate_official_booking_schedule",
+      "breakpoints": true
     }
   ]
 }
