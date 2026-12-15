@@ -99,6 +99,13 @@
       "when": 1797291705147,
       "tag": "0013_validate_official_booking_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797294044165,
+      "tag": "0014_separate_coach_calendar_entries",
+      "breakpoints": true
     }
   ]
 }

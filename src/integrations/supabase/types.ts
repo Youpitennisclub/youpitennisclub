@@ -162,6 +162,34 @@ export type Database = {
         }
         Relationships: []
       }
+      coach_calendar_entries: {
+        Row: {
+          duration: number
+          id: string
+          level: Database["public"]["Enums"]["tennis_level"] | null
+          player_label: string
+          starts_at: string
+          venue: string
+        }
+        ComputedFields: never
+        Insert: {
+          duration: number
+          id?: string
+          level?: Database["public"]["Enums"]["tennis_level"] | null
+          player_label: string
+          starts_at: string
+          venue: string
+        }
+        Update: {
+          duration?: number
+          id?: string
+          level?: Database["public"]["Enums"]["tennis_level"] | null
+          player_label?: string
+          starts_at?: string
+          venue?: string
+        }
+        Relationships: []
+      }
       credit_transactions: {
         Row: {
           amount_cents: number
