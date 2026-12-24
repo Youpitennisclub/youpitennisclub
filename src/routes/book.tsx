@@ -214,9 +214,25 @@ const COACH_EVENTS: Record<string, CoachEvent[]> = {
     },
     { title: "Privatraining mit Kristin", time: "14:40–16:00", players: ["Kristin"], level: "advanced" },
   ],
-  "2026-12-11": [{ title: "Christmas Dinner at BFC Alemannia", time: "18:00–21:00", players: [], red: true, kind: "dinner" }],
+"2026-12-11": [
+    {
+      title: "Christmas Dinner at BFC Alemannia",
+      time: "18:00–21:00",
+      players: [],
+      red: true,
+      kind: "dinner",
+    },
+  ],
+  "2026-12-25": [
+    {
+      title: "Tennis Training",
+      time: "13:00–14:00",
+      players: ["Sumru Do", "Malaika Pe"],
+      level: "total_beginner",
+    },
+  ],
   "2027-01-30": [{ title: "Tournament", time: "15:00–18:00", players: [], red: true }],
-};
+  };
 
 /** Price grid shown in the booking modal: see ratesFor (club + hour). */
 
